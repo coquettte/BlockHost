@@ -1,0 +1,19 @@
+#!/sbin/openrc-run
+# The panel as an OpenRC service. Install as /etc/init.d/blockhost.
+name="BlockHost"
+supervisor="supervise-daemon"
+directory="/blockhost"
+command="/blockhost/node_modules/.bin/bun"
+command_args="server/index.ts"
+command_user="blockhost:blockhost"
+output_log="/var/log/blockhost.log"
+error_log="/var/log/blockhost.log"
+respawn_delay=5
+
+depend() {
+  need net
+}
+
+start_pre() {
+  checkpath --file --owner blockhost:blockhost --mode 0600 /var/log/blockhost.log
+}
