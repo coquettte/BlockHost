@@ -4,6 +4,7 @@ import type { ServerSpec } from "../shared/types.ts"
 import { installScript, quote } from "./install-script.ts"
 import { pingMinecraft } from "./ping.ts"
 import { type Download, isSupported } from "./versions.ts"
+import { parseWhitelist } from "./whitelist.ts"
 
 const spec: ServerSpec = {
   name: "survival-smp",
@@ -54,6 +55,13 @@ test("install script checks the download and launches the right jar", () => {
 test("only versions the installer handles are supported", () => {
   expect(["1.17", "1.21.4", "26.4", "26.1.2"].every(isSupported)).toBe(true)
   expect(["1.16.5", "1.8.8", "1.21.11-rc3", "26.4.1-rc-1"].some(isSupported)).toBe(false)
+})
+
+test("whitelist is read from the game's files", () => {
+  const list = JSON.stringify([{ uuid: "2", name: "Steve" }, { uuid: "1", name: "Alex" }], null, 2)
+  expect(parseWhitelist(`white-list=true\n${list}`)).toEqual({ enabled: true, players: ["Alex", "Steve"] })
+  expect(parseWhitelist("white-list=false\n[]\n")).toEqual({ enabled: false, players: [] })
+  expect(() => parseWhitelist(`white-list=true\n${list.slice(0, 20)}`)).toThrow()
 })
 
 test("ping reads the status reply even when it arrives in pieces", async () => {

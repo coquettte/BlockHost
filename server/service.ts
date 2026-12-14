@@ -1,5 +1,5 @@
-import type { GameServer, ServerList, ServerSpec, User } from "../shared/types.ts"
-import { DIFFICULTIES, GAMEMODES, LIMITS, SERVER_NAME, SOFTWARE } from "../shared/types.ts"
+import type { GameServer, ServerList, ServerSpec, User, Whitelist } from "../shared/types.ts"
+import { DIFFICULTIES, GAMEMODES, LIMITS, PLAYER_NAME, SERVER_NAME, SOFTWARE } from "../shared/types.ts"
 import { type ServerRow, servers } from "./db.ts"
 import { createDemoHost } from "./demo.ts"
 import type { Live } from "./host.ts"
@@ -175,6 +175,46 @@ export function sendCommand(row: ServerRow, command: unknown) {
   const clean = typeof command === "string" ? command.replace(/[\x00-\x1f\x7f]/g, "").trim() : ""
   if (!clean || clean.length > 256) throw new HttpError(400, "Commands are 1 to 256 characters.")
   return host.sendCommand(vmid, clean)
+}
+
+function runningVmid(row: ServerRow) {
+  const vmid = readyVmid(row)
+  if (!live.get(vmid)?.running) throw new HttpError(409, "Start the server to see or change its whitelist.")
+  return vmid
+}
+
+export const readWhitelist = async (row: ServerRow) => host.readWhitelist(runningVmid(row))
+
+const CONFIRM_MS = 10_000
+
+/** Changes the whitelist through the game's console, then waits until the game has saved the change. */
+export async function changeWhitelist(row: ServerRow, body: Record<string, unknown>): Promise<Whitelist> {
+  const vmid = runningVmid(row)
+  const action = oneOf(["on", "off", "add", "remove"] as const, body.action, "action")
+  const aboutPlayer = action === "add" || action === "remove"
+  const name = typeof body.name === "string" ? body.name.trim() : ""
+  if (aboutPlayer && !PLAYER_NAME.test(name))
+    throw new HttpError(400, "Minecraft usernames are 2 to 16 letters, numbers and underscores.")
+
+  const isDone = (list: Whitelist) =>
+    aboutPlayer
+      ? list.players.some((player) => player.toLowerCase() === name.toLowerCase()) === (action === "add")
+      : list.enabled === (action === "on")
+
+  await host.sendCommand(vmid, aboutPlayer ? `whitelist ${action} ${name}` : `whitelist ${action}`)
+  const deadline = Date.now() + CONFIRM_MS
+  while (Date.now() < deadline) {
+    await Bun.sleep(400)
+    // A read can land while the game is writing the file.
+    const list = await host.readWhitelist(vmid).catch(() => null)
+    if (list && isDone(list)) return list
+  }
+  throw new HttpError(
+    409,
+    action === "add"
+      ? `The server did not add ${name}. Check the spelling of their Minecraft username.`
+      : "The server did not confirm the change. The console may show why.",
+  )
 }
 
 /** Streams the install output while installing, and the game's log after that. */

@@ -150,6 +150,18 @@ const app = Bun.serve({
         return ok()
       }),
     },
+    "/api/servers/:id/whitelist": {
+      GET: route<"/api/servers/:id/whitelist">(async (req, server) => {
+        const row = findServer(req)
+        server.timeout(req, 30)
+        return Response.json(await service.readWhitelist(row))
+      }),
+      POST: route<"/api/servers/:id/whitelist">(async (req, server) => {
+        const row = findServer(req)
+        server.timeout(req, 60)
+        return Response.json(await service.changeWhitelist(row, await readBody(req)))
+      }),
+    },
     "/api/servers/:id/console": { GET: route<"/api/servers/:id/console">(consoleStream) },
     "/api/*": () => Response.json({ error: "Not found." }, { status: 404 }),
   },

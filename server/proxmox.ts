@@ -3,6 +3,7 @@ import { HttpError } from "./http.ts"
 import { CONSOLE_PIPE, installScript, LOG_FILE, quote } from "./install-script.ts"
 import { pingMinecraft } from "./ping.ts"
 import { resolveDownload } from "./versions.ts"
+import { parseWhitelist, READ_WHITELIST } from "./whitelist.ts"
 
 function required(name: string) {
   const value = process.env[name]
@@ -201,6 +202,14 @@ export async function createProxmoxHost(): Promise<Host> {
       proc.stdin.write(`${command}\n`)
       await proc.stdin.end()
       if ((await proc.exited) !== 0) throw new HttpError(409, "The game is not accepting commands right now.")
+    },
+
+    async readWhitelist(vmid) {
+      const proc = exec(vmid, ["sh", "-c", READ_WHITELIST], AbortSignal.timeout(15_000))
+      proc.stdin.end()
+      const output = await new Response(proc.stdout).text()
+      if ((await proc.exited) !== 0) throw new HttpError(409, "The whitelist could not be read from the server.")
+      return parseWhitelist(output)
     },
 
     async followLog(vmid, onLine, signal) {

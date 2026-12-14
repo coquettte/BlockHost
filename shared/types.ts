@@ -14,6 +14,7 @@ export const LIMITS = {
 
 export const SERVER_NAME = /^[a-z0-9](?:[a-z0-9\-]{0,30}[a-z0-9])$/
 export const GAME_PORT = 25565
+export const PLAYER_NAME = /^[A-Za-z0-9_]{2,16}$/
 
 export interface ServerSpec {
   name: string
@@ -33,6 +34,11 @@ export interface Players {
   online: number
   max: number
   names: string[]
+}
+
+export interface Whitelist {
+  enabled: boolean
+  players: string[]
 }
 
 export interface GameServer extends ServerSpec {

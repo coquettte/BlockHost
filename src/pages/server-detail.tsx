@@ -5,6 +5,7 @@ import { GAME_PORT, type GameServer } from "@shared/types"
 import { PageHeader, PageTitle } from "@/components/app-shell"
 import { ServerConsole } from "@/components/server-console"
 import { StatusBadge } from "@/components/status-badge"
+import { WhitelistCard } from "@/components/whitelist-card"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -240,7 +241,8 @@ export function ServerDetailPage() {
         <TabsContent value="backups">
           <NotBuilt title="Backups" />
         </TabsContent>
-        <TabsContent value="settings">
+        <TabsContent value="settings" className="flex flex-col gap-4">
+          <WhitelistCard server={server} />
           <DeleteCard server={server} />
         </TabsContent>
       </Tabs>

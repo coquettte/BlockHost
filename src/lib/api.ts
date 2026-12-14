@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import type { ServerList, Session, Software, User } from "@shared/types"
+import type { ServerList, Session, Software, User, Whitelist } from "@shared/types"
 
 export class ApiError extends Error {
   constructor(
@@ -42,6 +42,13 @@ export const useVersions = (software: Software) =>
     queryKey: ["versions", software],
     queryFn: () => api<string[]>(`/versions/${software}`),
     staleTime: 30 * 60_000,
+  })
+
+export const useWhitelist = (id: number, enabled: boolean) =>
+  useQuery({
+    queryKey: ["whitelist", id],
+    queryFn: () => api<Whitelist>(`/servers/${id}/whitelist`),
+    enabled,
   })
 
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: () => api<User[]>("/users") })

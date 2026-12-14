@@ -1,4 +1,4 @@
-import type { Players } from "../shared/types.ts"
+import type { Players, Whitelist } from "../shared/types.ts"
 import type { ServerRow } from "./db.ts"
 
 export interface Live {
@@ -20,6 +20,7 @@ export interface Host {
   power(vmid: number, action: "start" | "stop" | "restart"): Promise<void>
   destroy(vmid: number, serverId: number): Promise<void>
   sendCommand(vmid: number, command: string): Promise<void>
+  readWhitelist(vmid: number): Promise<Whitelist>
   /** Sends recent log lines, then new ones, until the signal aborts or the stream ends. */
   followLog(vmid: number, onLine: (line: string) => void, signal: AbortSignal): Promise<void>
 }

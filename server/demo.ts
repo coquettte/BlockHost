@@ -1,3 +1,4 @@
+import type { Whitelist } from "../shared/types.ts"
 import { servers } from "./db.ts"
 import type { Host, Live } from "./host.ts"
 import { resolveDownload } from "./versions.ts"
@@ -11,6 +12,7 @@ interface Container {
   lines: string[]
   listeners: Set<(line: string) => void>
   timers: Timer[]
+  whitelist: Whitelist
 }
 
 /** Simulated containers, so the site can be used and developed without Proxmox. */
@@ -22,7 +24,14 @@ export function createDemoHost(): Host {
   function find(vmid: number): Container {
     let container = containers.get(vmid)
     if (!container) {
-      container = { running: false, startedAt: 0, lines: [], listeners: new Set(), timers: [] }
+      container = {
+        running: false,
+        startedAt: 0,
+        lines: [],
+        listeners: new Set(),
+        timers: [],
+        whitelist: { enabled: true, players: [] },
+      }
       containers.set(vmid, container)
     }
     return container
@@ -60,6 +69,18 @@ export function createDemoHost(): Host {
     container.timers.forEach(clearTimeout)
     write(container, "Stopping server")
     container.running = false
+  }
+
+  function changeWhitelist(list: Whitelist, action: string, name = "") {
+    if (action === "on" || action === "off") {
+      list.enabled = action === "on"
+      return `Whitelist is now turned ${action}`
+    }
+    // Stands in for Mojang not knowing the name.
+    if (name.length < 3) return "That player does not exist"
+    list.players = list.players.filter((player) => player !== name)
+    if (action === "add") list.players.push(name)
+    return action === "add" ? `Added ${name} to the whitelist` : `Removed ${name} from the whitelist`
   }
 
   for (const server of known) if (server.vmid && server.state === "ready") start(server.vmid)
@@ -121,11 +142,15 @@ export function createDemoHost(): Host {
     },
 
     async sendCommand(vmid, command) {
+      const [, action, name] = /^whitelist (on|off|add|remove)(?: (\w+))?$/.exec(command) ?? []
+      if (action) return write(find(vmid), changeWhitelist(find(vmid).whitelist, action, name))
       const text = command.startsWith("say ")
         ? `[Server] ${command.slice(4)}`
         : `Demo mode does not run commands: ${command}`
       write(find(vmid), text)
     },
+
+    readWhitelist: async (vmid) => structuredClone(find(vmid).whitelist),
 
     followLog(vmid, onLine, signal) {
       const container = find(vmid)
